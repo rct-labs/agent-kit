@@ -3,14 +3,17 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-echo "==> 1. Validating plugin JSON manifests and hooks..."
+echo "==> 1. Checking README.md catalog sync..."
+python3 "$REPO_ROOT/scripts/sync_readme.py" --check
+
+echo "==> 2. Validating plugin JSON manifests and hooks..."
 shopt -s nullglob
 for json_file in "$REPO_ROOT"/plugins/*/plugin.json "$REPO_ROOT"/plugins/*/hooks.json; do
   python3 -m json.tool "$json_file" > /dev/null
   echo "  ok: ${json_file#"$REPO_ROOT"/}"
 done
 
-echo "==> 2. Validating SKILL.md frontmatter..."
+echo "==> 3. Validating SKILL.md frontmatter..."
 while IFS= read -r -d '' skill_md; do
   python3 - "$skill_md" <<'PY'
 import sys
@@ -32,7 +35,7 @@ PY
   echo "  ok: ${skill_md#"$REPO_ROOT"/}"
 done < <(find "$REPO_ROOT/plugins" "$REPO_ROOT/skills" -name "SKILL.md" -type f -print0 2>/dev/null)
 
-echo "==> 3. Validating plugin rules budget (< 2500 bytes)..."
+echo "==> 4. Validating plugin rules budget (< 2500 bytes)..."
 for rule_file in "$REPO_ROOT"/plugins/*/rules/AGENTS.md; do
   size=$(wc -c < "$rule_file")
   if [[ "$size" -ge 2500 ]]; then
@@ -42,7 +45,13 @@ for rule_file in "$REPO_ROOT"/plugins/*/rules/AGENTS.md; do
   echo "  ok: ${rule_file#"$REPO_ROOT"/} ($size bytes)"
 done
 
-echo "==> 4. Running unit tests..."
+echo "==> 5. Running unit tests..."
+root_tests=("$REPO_ROOT"/scripts/test_*.py)
+if [[ ${#root_tests[@]} -gt 0 ]]; then
+  echo "  running tests in scripts..."
+  python3 -m unittest discover -s "$REPO_ROOT/scripts" -p 'test_*.py' -v
+fi
+
 for scripts_dir in "$REPO_ROOT"/plugins/*/scripts; do
   [[ -d "$scripts_dir" ]] || continue
   test_files=("$scripts_dir"/test_*.py)
@@ -52,7 +61,7 @@ for scripts_dir in "$REPO_ROOT"/plugins/*/scripts; do
   fi
 done
 
-echo "==> 5. Running auto-flow Stop-hook smoke check..."
+echo "==> 6. Running auto-flow Stop-hook smoke check..."
 smoke_out="$(
   cd "$REPO_ROOT/plugins/auto-flow" && \
   echo '{"conversationId":"smoke-allow","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | \

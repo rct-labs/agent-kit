@@ -4,6 +4,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGINS_DIR="${AGY_PLUGINS_DIR:-$HOME/.gemini/config/plugins}"
 SKILLS_DIR="${AGENTS_SKILLS_DIR:-$HOME/.agents/skills}"
+AGY_SKILLS_DIR="${AGY_SKILLS_DIR:-$HOME/.gemini/config/skills}"
 
 DRY_RUN=0
 UNINSTALL=0
@@ -17,13 +18,14 @@ Usage: ./install.sh [OPTIONS]
 Install or uninstall symlinks for plugins and skills from agent-kit.
 
 Options:
-  --dry-run             Show planned actions without modifying the filesystem
-  --uninstall           Remove symlinks pointing into this repository
-  --force               Replace existing non-symlink target directories/files
-  --backup              Back up existing non-symlink target to <target>.bak.<ts> before linking
-  --plugins-dir <dir>   Override target plugins directory (default: ~/.gemini/config/plugins)
-  --skills-dir <dir>    Override target skills directory (default: ~/.agents/skills)
-  -h, --help            Show this help message
+  --dry-run               Show planned actions without modifying the filesystem
+  --uninstall             Remove symlinks pointing into this repository
+  --force                 Replace existing non-symlink target directories/files
+  --backup                Back up existing non-symlink target to <target>.bak.<ts> before linking
+  --plugins-dir <dir>     Override target plugins directory (default: ~/.gemini/config/plugins)
+  --skills-dir <dir>      Override target shared skills directory (default: ~/.agents/skills)
+  --agy-skills-dir <dir>  Override target Antigravity skills directory (default: ~/.gemini/config/skills)
+  -h, --help              Show this help message
 EOF
 }
 
@@ -35,6 +37,7 @@ while [[ $# -gt 0 ]]; do
     --backup) BACKUP=1; shift ;;
     --plugins-dir) PLUGINS_DIR="$2"; shift 2 ;;
     --skills-dir) SKILLS_DIR="$2"; shift 2 ;;
+    --agy-skills-dir) AGY_SKILLS_DIR="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -127,13 +130,18 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
   fi
   if [[ -d "$SKILLS_DIR" ]]; then
     for dst in "$SKILLS_DIR"/*; do
-      unlink_item "$REPO_ROOT/skills" "$dst" "skill"
+      unlink_item "$REPO_ROOT/skills" "$dst" "skill:agents"
+    done
+  fi
+  if [[ -d "$AGY_SKILLS_DIR" ]]; then
+    for dst in "$AGY_SKILLS_DIR"/*; do
+      unlink_item "$REPO_ROOT/skills" "$dst" "skill:agy"
     done
   fi
   exit 0
 fi
 
-run_cmd mkdir -p "$PLUGINS_DIR" "$SKILLS_DIR"
+run_cmd mkdir -p "$PLUGINS_DIR" "$SKILLS_DIR" "$AGY_SKILLS_DIR"
 
 status=0
 for plugin_dir in "$REPO_ROOT"/plugins/*; do
@@ -145,7 +153,11 @@ done
 
 for skill_dir in "$REPO_ROOT"/skills/*; do
   [[ -d "$skill_dir" && -f "$skill_dir/SKILL.md" ]] || continue
-  if ! link_item "$skill_dir" "$SKILLS_DIR/$(basename "$skill_dir")" "skill"; then
+  skill_name="$(basename "$skill_dir")"
+  if ! link_item "$skill_dir" "$SKILLS_DIR/$skill_name" "skill:agents"; then
+    status=1
+  fi
+  if ! link_item "$skill_dir" "$AGY_SKILLS_DIR/$skill_name" "skill:agy"; then
     status=1
   fi
 done
