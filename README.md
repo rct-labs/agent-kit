@@ -20,7 +20,7 @@ All new general-purpose plugins and standalone skills live in this single reposi
 
 | Name | Description |
 | :--- | :--- |
-| [`repo-hygiene`](skills/repo-hygiene/) | Cross-project repository hygiene audit and safe risk-tiered cleanup for stale files, tracked logs and backups, duplicate lockfiles, drifted docs, obsolete one-off scripts, dead code, and unused dependencies. |
+| [`repo-hygiene`](skills/repo-hygiene/) | Three-layer cross-project repository hygiene guard and deep audit: fast diff pre-commit checks, Day-1 starter baselines, and one-command read-only scans for stale files, tracked artifacts, dead code, unused deps, and cross-file clones. |
 
 <!-- catalog:end -->
 

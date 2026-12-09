@@ -89,6 +89,7 @@ description: >-
 ### Stage 3: `dispatch`（多引擎执行）
 - **模型路由合规**：严格遵守宿主机与项目的模型路由分工策略（如有：设计座位不直接写生产/测试代码；编码委托给核准的编码座位或子代理/worker；跨模型数据包用英文，向用户汇报用中文）。
 - **契约先行，碰撞为零**：并发 worker 严禁编辑同一文件；若共享文件必须改动，由主控串联或拆为前后阶段。
+- **增量卫生自检（推荐）**：若已安装 `repo-hygiene`，收尾前可运行 `python3 ~/.agents/skills/repo-hygiene/scripts/run_deep_audit.py --repo <cwd> --mode diff --base HEAD --offline` 拦截死导入、超行文件与杂项残留。
 - **如果启用 `goal`，动手前先挂钩子**：在开始写入任何代码前，先运行下方 `goal_ctl.py arm`（见 Stage 4）。
 
 ### Stage 4: `goal`（硬性验收闭环，Stop Hook 驱动）

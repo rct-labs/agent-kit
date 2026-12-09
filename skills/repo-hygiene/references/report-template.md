@@ -1,64 +1,64 @@
 # Repository Hygiene Audit Report Template
 
-Use this structure when reporting a read-only `Audit` before touching any files.
+Use this structure when reporting a read-only `Audit` (`run_deep_audit.py --mode deep`) before touching any files.
 
 ```markdown
-# Repository Hygiene Audit — `<repo-name>`
+# Repository Hygiene Deep Audit — `<repo-name>`
 
 - **Target Path**: `<repo-path>`
 - **Base Ref / Commit**: `<branch> @ <short-sha>`
-- **Stale Threshold**: `<N> days`
-- **Scope**: Read-only audit (no repository files modified)
+- **Scanned Files**: `<N>` | **Stale Threshold**: `<N> days`
+- **Detected Ecosystems**: `<e.g., python, node>`
+- **Scope**: Read-only deep audit (zero repository files modified)
 
 ## 1. Stack & Analyzer Summary
-- **Detected Ecosystems**: `<e.g., node/ts, python, gitnexus>`
-- **Read-Only Checks Run**: `<commands and exit summaries>`
+| Analyzer | Status | Findings | Summary / Notes |
+| :--- | :--- | ---: | :--- |
+| `jscpd` | `ok` \| `skipped` \| `error` | `N` | `<clones, duplication %>` |
+| `ruff` / `vulture` / `deptry` / `knip` / `oxlint` | `ok` \| `skipped` \| `error` | `N` | `<summary>` |
 
-## 2. Batch 1 — Zero-Risk Tracked Artifacts & Lockfiles
-| Path | Category | Last Commit | Literal Refs | Recommended Action | Evidence / Notes |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `...` | `tracked_artifact` / `lockfile` | `YYYY-MM-DD (Nd)` | `N` | `Delete` / `Untrack + .gitignore` | `<manifest/CI check summary>` |
+## 2. Batch 1 — Zero-Risk Tracked/Untracked Artifacts & Lockfiles
+| Path | Category | Last Commit | Literal Refs | Recommended Action | Reason |
+| :--- | :--- | :--- | ---: | :--- | :--- |
+| `...` | `tracked_artifact` / `lockfile` | `YYYY-MM-DD (Nd)` | `N` | `Delete` / `Untrack + .gitignore` | `<reason>` |
 
 ## 3. Batch 2 — Stale Docs, Status & Plan Files
-| Path | Category | Last Commit | Literal Refs | Recommended Action | Evidence / Notes |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `...` | `stale_doc` | `YYYY-MM-DD (Nd)` | `N` | `Delete` / `Archive -> docs/archive/` / `Refresh` / `Retain` | `<why active or superseded>` |
+| Path | Category | Last Commit | Literal Refs | Recommended Action | Reason |
+| :--- | :--- | :--- | ---: | :--- | :--- |
+| `...` | `stale_doc` | `YYYY-MM-DD (Nd)` | `N` | `Delete` / `Archive -> docs/archive/` / `Refresh` | `<reason>` |
 
-## 4. Batch 3 — Legacy & One-Off Scripts
-| Path | Category | Last Commit | Literal Refs | Recommended Action | Evidence / Notes |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `...` | `legacy_script` | `YYYY-MM-DD (Nd)` | `N` | `Delete` / `Retain` | `<package.json / CI / hook refs>` |
+## 4. Batch 3 — Legacy & Aged Scripts
+| Path | Category | Last Commit | Literal Refs | Recommended Action | Reason |
+| :--- | :--- | :--- | ---: | :--- | :--- |
+| `...` | `legacy_script` | `YYYY-MM-DD (Nd)` | `N` | `Delete` / `Retain` | `<manifest/CI check>` |
 
-## 5. Batch 4 — Dead Code & Unused Dependencies
-| Symbol / File / Package | Analyzer | Upstream Callers | Recommended Action | Evidence / Notes |
-| :--- | :--- | :--- | :--- | :--- |
-| `...` | `knip` / `vulture` / `gitnexus` | `N` | `Remove` / `Needs Manual Check` | `<non-import consumer check>` |
+## 5. Batch 4 — Dead Code, Complexity & Unused Dependencies
+| Analyzer | Location | Code / Kind | Detail |
+| :--- | :--- | :--- | :--- |
+| `vulture` / `ruff` / `deptry` / `knip` / `oxlint` | `path:line` | `F401` / `C901` / `unused` | `<detail>` |
 
-## 6. Protected Items Retained / Skipped
-- `<path>` — `<reason protected: frozen benchmark / DB migration / license / active contract>`
+## 6. Batch 5 — Cross-File Duplication & Size Hotspots (-> `code-reuse` Review)
+| First Location | Second Location | Lines | Tokens | Format |
+| :--- | :--- | ---: | ---: | :--- |
+| `path:start-end` | `path:start-end` | `N` | `N` | `python` / `typescript` |
 
-## 7. Proposed Execution & Verification Plan
-- **Batch 1 Verification**: `git status`, lockfile integrity check, `<fast smoke check>`
-- **Batch 2 Verification**: doc link check (`git grep` / script)
-- **Batch 3–4 Verification**: `<project typecheck + lint + test command>`
-- **Rollback**: One isolated commit per batch (`git revert <sha>`)
+- **Source Size Hotspots**: Files `>= 420` lines (`warn`) or `> 500` lines (`error`).
+- **Handoff Boundary**: Batch 5 candidates MUST pass semantic review under `code-reuse` before consolidation (never merge solely on clone similarity).
+
+## 7. Data / Runtime Volume Telemetry (Protected — Review Only)
+| Directory / File | Size (MB) | Policy |
+| :--- | ---: | :--- |
+| `data/...` | `N.NN` | Protected / Review Only (never auto-deleted) |
 ```
 
 ---
 
-## Stack-Native Read-Only Analyzer Reference
+## Golden Read-Only Analyzer Matrix
 
-Run only the checks applicable to the detected repository ecosystem (do not run
-with `--fix` or `--write` flags during `Audit`):
+| Ecosystem | Dead Code / Complexity | Unused Dependencies | Cross-File Clones | Refactoring Scalpel (Remediation Only) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Cross-Language** | Line-count hotspots (`420`/`500`) | — | `jscpd --silent --reporters json --output <tmp>` | `ast-grep` (`sg`) when migrating many callers |
+| **Python** | `vulture src --min-confidence 80`, `ruff check --select F401,F841,B,ARG,C901,SIM,ERA --no-cache` | `deptry . --json-output <tmp>/deptry.json` | `jscpd` | `ast-grep` / `ruff` |
+| **JS / TS** | `knip --no-exit-code --reporter json`, `oxlint --format json` | `knip` | `jscpd` | `ast-grep` (`sg`) |
 
-| Ecosystem | Unused Code / Exports | Unused Dependencies | Package / Workspace Manifests |
-| :--- | :--- | :--- | :--- |
-| **JS / TS** | `pnpm dlx knip --reporter compact` or local `./node_modules/.bin/knip` | `knip` (`--dependencies`) or `npx depcheck` | `package.json`, `pnpm-workspace.yaml`, `tsconfig*.json` |
-| **Python** | `vulture . --min-confidence 80` or `ruff check --select F401,F841` | `deptry .` | `pyproject.toml`, `requirements*.txt`, `setup.cfg` |
-| **Rust** | `cargo clippy --all-targets -- -W dead_code` | `cargo machete` | `Cargo.toml`, `Cargo.lock` |
-| **Go** | `deadcode ./...` and `go vet ./...` | `go mod tidy -diff` (Go 1.24+) or dry compare | `go.mod`, `go.sum` |
-
-> **Note**: Literal reference counts from `scan_repo_hygiene.py` are a fast
-> pre-screen heuristic, not proof that a file is safe to remove. Always inspect
-> dynamic imports, string dispatch tables, CI workflows, hooks, and runtime
-> entrypoints before confirming `Batch 3` or `Batch 4` deletions.
+> **Note**: Literal reference counts from `scan_repo_hygiene.py` and clone pairs from `jscpd` are fast candidate screens, never automatic deletion or merge verdicts. Always verify dynamic imports, CLI/hook entrypoints, and domain invariants before acting.
