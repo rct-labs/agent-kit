@@ -18,7 +18,9 @@ All new general-purpose plugins and standalone skills live in this single reposi
 
 ### Skills (`skills/`)
 
-*Reserved for future standalone cross-project skills.*
+| Name | Description |
+| :--- | :--- |
+| [`repo-hygiene`](skills/repo-hygiene/) | Cross-project repository hygiene audit and safe risk-tiered cleanup for stale files, tracked logs and backups, duplicate lockfiles, drifted docs, obsolete one-off scripts, dead code, and unused dependencies. |
 
 <!-- catalog:end -->
 
@@ -68,7 +70,7 @@ The test runner verifies:
 2. Valid JSON syntax for every `plugins/*/plugin.json` and `plugins/*/hooks.json`.
 3. Valid YAML frontmatter (`name` and `description`) in every `SKILL.md`.
 4. Every `plugins/*/rules/AGENTS.md` stays strictly `< 2,500` bytes to protect the global rules context budget.
-5. All root and plugin unit tests (`scripts/test_*.py`, `plugins/*/scripts/test_*.py`) pass.
+5. All root, plugin, and standalone skill unit tests (`scripts/test_*.py`, `plugins/*/scripts/test_*.py`, `skills/*/scripts/test_*.py`) pass.
 6. `auto-flow` Stop hook (`goal_guard.py`) smoke test returns `{"decision": "allow"}`.
 
 ---

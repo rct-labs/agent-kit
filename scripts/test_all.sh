@@ -52,7 +52,7 @@ if [[ ${#root_tests[@]} -gt 0 ]]; then
   python3 -m unittest discover -s "$REPO_ROOT/scripts" -p 'test_*.py' -v
 fi
 
-for scripts_dir in "$REPO_ROOT"/plugins/*/scripts; do
+for scripts_dir in "$REPO_ROOT"/plugins/*/scripts "$REPO_ROOT"/skills/*/scripts; do
   [[ -d "$scripts_dir" ]] || continue
   test_files=("$scripts_dir"/test_*.py)
   if [[ ${#test_files[@]} -gt 0 ]]; then
