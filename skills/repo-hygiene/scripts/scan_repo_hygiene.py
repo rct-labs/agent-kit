@@ -90,6 +90,18 @@ WALK_IGNORE_DIRS = frozenset(
     }
 )
 
+UNTRACKED_IGNORE_DIRS = WALK_IGNORE_DIRS | frozenset(
+    {
+        ".navo",
+        ".gate",
+        ".gitnexus",
+        ".pytest_cache",
+        ".next",
+        ".turbo",
+        "coverage",
+    }
+)
+
 MAX_TEXT_SEARCH_BYTES = 1_500_000
 
 
@@ -163,10 +175,42 @@ def _is_tracked_artifact(rel_path: str) -> str | None:
     name = Path(rel_path).name
     if name in ARTIFACT_FILENAMES:
         return f"artifact filename ({name})"
+    if ".bak-" in name.lower():
+        return "timestamped backup artifact (.bak-*)"
     suffix = Path(rel_path).suffix.lower()
     if suffix in ARTIFACT_EXTENSIONS:
         return f"artifact extension ({suffix})"
     return None
+
+
+def _list_untracked_artifact_files(
+    repo: Path, tracked_files: set[str]
+) -> list[tuple[str, str]]:
+    found: list[tuple[str, str]] = []
+    for root, dirs, files in os.walk(repo):
+        dirs[:] = sorted(d for d in dirs if d not in UNTRACKED_IGNORE_DIRS)
+        root_path = Path(root)
+        for fname in sorted(files):
+            fpath = root_path / fname
+            if not fpath.is_file() or fpath.is_symlink():
+                continue
+            rel_path = fpath.relative_to(repo).as_posix()
+            if rel_path in tracked_files:
+                continue
+            artifact_reason = _is_tracked_artifact(rel_path)
+            if artifact_reason:
+                found.append((rel_path, artifact_reason))
+    return found
+
+
+def _file_mtime(repo: Path, rel_path: str, today: datetime) -> tuple[str | None, int | None]:
+    try:
+        mtime = (repo / rel_path).stat().st_mtime
+    except OSError:
+        return None, None
+    dt = datetime.fromtimestamp(mtime, tz=timezone.utc)
+    age = max(0, (today - dt).days)
+    return dt.strftime("%Y-%m-%d"), age
 
 
 def _detect_lockfile_reasons(files: Iterable[str]) -> dict[str, tuple[str, str]]:
@@ -303,11 +347,15 @@ def _detect_ecosystems(repo: Path, files: list[str]) -> tuple[list[str], list[st
 
 
 def scan_repository(
-    repo: Path, stale_days: int = 60, max_items: int = 100
+    repo: Path,
+    stale_days: int = 60,
+    max_items: int = 100,
+    include_untracked: bool = False,
 ) -> dict[str, object]:
     repo = repo.resolve()
     is_git = _is_git_repo(repo)
     files = _list_repo_files(repo, is_git)
+    tracked_set = set(files)
     today = datetime.now(timezone.utc)
     texts = _load_searchable_texts(repo, files)
     lock_findings = _detect_lockfile_reasons(files)
@@ -367,11 +415,27 @@ def scan_repository(
                 )
             )
 
+    if is_git and include_untracked:
+        for rel_path, artifact_reason in _list_untracked_artifact_files(repo, tracked_set):
+            raw_items.append(
+                (
+                    rel_path,
+                    "untracked_artifact",
+                    1,
+                    f"untracked/ignored local {artifact_reason}",
+                    "Delete local artifact file if no longer needed",
+                    False,
+                )
+            )
+
     candidates: list[Candidate] = []
     for rel_path, category, batch, reason, action, require_stale in raw_items:
-        commit_date, age_days = (
-            _git_last_commit(repo, rel_path, today) if is_git else (None, None)
-        )
+        if category == "untracked_artifact":
+            commit_date, age_days = _file_mtime(repo, rel_path, today)
+        else:
+            commit_date, age_days = (
+                _git_last_commit(repo, rel_path, today) if is_git else (None, None)
+            )
         is_stale = age_days is not None and age_days >= stale_days
         if require_stale and not is_stale:
             continue
@@ -421,6 +485,7 @@ def scan_repository(
         "branch": branch,
         "head": head_sha,
         "stale_days": stale_days,
+        "include_untracked": include_untracked,
         "scanned_files": len(files),
         "total_candidates": len(candidates),
         "truncated": truncated,
@@ -450,6 +515,7 @@ def render_markdown(report: dict[str, object]) -> str:
         f"- **Git Ref**: `{report.get('branch') or 'non-git'}` @ `{report.get('head') or 'n/a'}`",
         f"- **Scanned Files**: `{report['scanned_files']}`",
         f"- **Stale Threshold**: `{report['stale_days']} days`",
+        f"- **Include Untracked Artifacts**: `{'yes' if report.get('include_untracked') else 'no'}`",
         f"- **Total Candidates**: `{report['total_candidates']}`"
         + (" *(output truncated by --max-items)*" if report.get("truncated") else ""),
         f"- **Detected Ecosystems**: {', '.join(f'`{e}`' for e in report['ecosystems']) or 'none'}",
@@ -521,6 +587,11 @@ def main(argv: list[str] | None = None) -> int:
         default=100,
         help="Maximum candidate rows to return (default: 100).",
     )
+    parser.add_argument(
+        "--include-untracked",
+        action="store_true",
+        help="Also scan untracked/ignored local log, backup, and temp artifacts outside build/vendor caches.",
+    )
     args = parser.parse_args(argv)
 
     repo_path = Path(args.repo)
@@ -532,7 +603,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     report = scan_repository(
-        repo_path, stale_days=args.stale_days, max_items=args.max_items
+        repo_path,
+        stale_days=args.stale_days,
+        max_items=args.max_items,
+        include_untracked=args.include_untracked,
     )
     if args.format == "json":
         print(json.dumps(report, indent=2))

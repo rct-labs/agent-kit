@@ -184,6 +184,37 @@ class ScanRepoHygieneTestCase(unittest.TestCase):
             self.assertIn("debug.tmp", paths)
             self.assertIn("scripts/cleanup-old.sh", paths)
 
+    def test_include_untracked_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "untracked-repo"
+            repo.mkdir()
+            _init_sample_git_repo(repo)
+            (repo / ".gitignore").write_text("*.log\nnode_modules/\n", encoding="utf-8")
+            _commit_at(repo, days_ago=2, message="chore: add gitignore")
+
+            (repo / "local-debug.log").write_text("untracked log\n", encoding="utf-8")
+            (repo / "node_modules" / "pkg").mkdir(parents=True)
+            (repo / "node_modules" / "pkg" / "debug.log").write_text(
+                "vendor log\n", encoding="utf-8"
+            )
+
+            default_report = scan_repo_hygiene.scan_repository(
+                repo, stale_days=60, include_untracked=False
+            )
+            default_paths = {c["path"] for c in default_report["candidates"]}
+            self.assertNotIn("local-debug.log", default_paths)
+
+            untracked_report = scan_repo_hygiene.scan_repository(
+                repo, stale_days=60, include_untracked=True
+            )
+            self.assertTrue(untracked_report["include_untracked"])
+            by_path = {c["path"]: c for c in untracked_report["candidates"]}
+            self.assertIn("local-debug.log", by_path)
+            self.assertEqual(by_path["local-debug.log"]["category"], "untracked_artifact")
+            self.assertEqual(by_path["local-debug.log"]["batch"], 1)
+            self.assertNotIn("node_modules/pkg/debug.log", by_path)
+            self.assertEqual(_git(repo, "status", "--porcelain"), "")
+
 
 if __name__ == "__main__":
     unittest.main()

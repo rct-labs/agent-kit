@@ -51,7 +51,9 @@ without breaking active entrypoints, tests, or historical provenance.
 
 ### 1. Tracked Artifacts, Lockfiles, and `.gitignore` Hygiene
 - Detect tracked `.log`, `.tmp`, `.bak`, `.orig`, `.rej`, `.swp`, `.swo`,
-  `.DS_Store`, `Thumbs.db`, heap/CPU profiles, and editor scratch files.
+  `.DS_Store`, `Thumbs.db`, heap/CPU profiles, and editor scratch files; pass
+  `--include-untracked` to also surface untracked/ignored local artifacts (logs,
+  temp files, timestamped `.bak-*` backups) outside build/vendor caches.
 - Detect competing ecosystem lockfiles (e.g., both `pnpm-lock.yaml` and
   `package-lock.json`) and nested lockfiles (`depth > 0`) coexisting with a root
   lockfile for the same package manager (distinguishing intentional standalone
@@ -125,9 +127,9 @@ Order cleanup from lowest to highest blast radius:
 ## Workflow Execution Checklist
 
 1. Run the bundled read-only scanner from the installed skill directory (or repo
-   root):
+   root; add `--include-untracked` to include ignored local logs/backups):
    ```bash
-   python3 ~/.agents/skills/repo-hygiene/scripts/scan_repo_hygiene.py --repo <target-repo> --format markdown
+   python3 ~/.agents/skills/repo-hygiene/scripts/scan_repo_hygiene.py --repo <target-repo> --include-untracked --format markdown
    ```
 2. Run available stack-native dead-code/dependency analyzers read-only.
 3. Verify literal reference counts and non-import consumers (manifests, CI,
