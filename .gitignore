@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.pyo
+.state/
+.DS_Store
+.pytest_cache/
+*.tmp

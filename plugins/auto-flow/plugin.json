@@ -1,0 +1,6 @@
+{
+  "name": "auto-flow",
+  "displayName": "Auto Flow 智能流程编排",
+  "description": "根据前文讨论与任务特征，自动选择并串联 grill-me、plan、多引擎编排（teamwork/swarm/run_workflow/单兵）与 goal 验收闭环的最佳组合。",
+  "version": "1.0.0"
+}

@@ -1,0 +1,11 @@
+{
+  "auto-flow-goal-guard": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./scripts/goal_guard.py",
+        "timeout": 120
+      }
+    ]
+  }
+}
