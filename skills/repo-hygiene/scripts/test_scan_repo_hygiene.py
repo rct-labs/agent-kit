@@ -215,6 +215,20 @@ class ScanRepoHygieneTestCase(unittest.TestCase):
             self.assertNotIn("node_modules/pkg/debug.log", by_path)
             self.assertEqual(_git(repo, "status", "--porcelain"), "")
 
+    def test_inverted_index_equivalence_and_boundary_safety(self) -> None:
+        texts = {
+            "a.md": "references docs/old-design.md and active-check.sh here",
+            "b.md": "RE_PLAN.md should not match PLAN.md, nor my_active-check.sh",
+            "c.md": "plain PLAN.md reference and spacing file name.md",
+            "spacing file name.md": "",
+        }
+        idx = scan_repo_hygiene._build_literal_ref_index(texts)
+        for target in ("docs/old-design.md", "PLAN.md", "scripts/active-check.sh", "spacing file name.md"):
+            fast_cnt, fast_samples = scan_repo_hygiene._count_literal_refs(target, texts, token_index=idx)
+            slow_cnt, slow_samples = scan_repo_hygiene._count_literal_refs(target, texts, token_index=None)
+            self.assertEqual(fast_cnt, slow_cnt, msg=f"mismatch for {target}")
+            self.assertEqual(fast_samples, slow_samples, msg=f"samples mismatch for {target}")
+
 
 if __name__ == "__main__":
     unittest.main()
