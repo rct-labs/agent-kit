@@ -20,6 +20,7 @@ All new general-purpose plugins and standalone skills live in this single reposi
 
 | Name | Description |
 | :--- | :--- |
+| [`evolve`](skills/evolve/) | Zero-argument on-demand advisor for mature, stable projects: runs fast read-only internal project recon, checks relevant external tech and ecosystem advances online, and proposes 3-5 pragmatic, high-ROI evolution suggestions. Optional trailing words narrow the focus (e.g., performance, security, UX, dependencies, AI). |
 | [`repo-hygiene`](skills/repo-hygiene/) | Three-layer cross-project repository hygiene guard and deep audit: fast diff pre-commit checks, Day-1 starter baselines, and one-command read-only scans for stale files, tracked artifacts, dead code, unused deps, and cross-file clones. |
 
 <!-- catalog:end -->
